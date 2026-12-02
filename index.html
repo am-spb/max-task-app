@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Мои задачи</title>
+    <!-- Подключаем MAX Bridge с официального CDN -->
+    <script src="https://st.max.ru/js/max-web-app.js"></script>
+</head>
+<body>
+    <h1>Привет, это будущий планировщик!</h1>
+    <div id="user-info"></div>
+
+    <script>
+        // Когда библиотека загрузится, она создаст объект window.WebApp
+        // Проверим, что он есть, и попробуем получить данные пользователя
+        if (window.WebApp) {
+            // initDataUnsafe — это быстрый способ получить данные (для тестов)
+            // На сервере мы потом будем использовать initData для проверки подписи
+            const user = window.WebApp.initDataUnsafe?.user;
+            if (user) {
+                document.getElementById('user-info').innerText = `Привет, ${user.first_name}! Твой ID: ${user.id}`;
+            } else {
+                document.getElementById('user-info').innerText = 'Не удалось получить данные пользователя.';
+            }
+        } else {
+            document.getElementById('user-info').innerText = 'MAX Bridge не загрузился.';
+        }
+    </script>
+</body>
+</html>
