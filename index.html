@@ -1,49 +1,813 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Мои задачи</title>
-    <!-- Подключаем MAX Bridge с официального CDN -->
-    <script src="https://st.max.ru/js/max-web-app.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>🎰 Викторина-колесо</title>
+<style>
+  :root {
+    --bg: #0f0f1a;
+    --card: #1a1a2e;
+    --accent: #f1c40f;
+    --text: #ffffff;
+    --muted: #8a8aa0;
+    --green: #2ecc71;
+    --red: #e74c3c;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: radial-gradient(circle at 50% 0%, #1e1e3a 0%, var(--bg) 70%);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    user-select: none;
+    overflow-x: hidden;
+  }
+
+  .screen {
+    width: 100%;
+    max-width: 420px;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    animation: fadeIn 0.35s ease;
+  }
+
+  .screen.active { display: flex; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  h1 {
+    font-size: 1.35rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-align: center;
+    margin-bottom: 6px;
+    background: linear-gradient(90deg, #f1c40f, #e67e22, #e74c3c, #9b59b6, #f1c40f);
+    background-size: 300% 100%;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    animation: textFlow 5s linear infinite;
+  }
+
+  @keyframes textFlow {
+    0% { background-position: 0% 50%; }
+    100% { background-position: 300% 50%; }
+  }
+
+  .subtitle {
+    color: var(--muted);
+    font-size: 0.82rem;
+    margin-bottom: 18px;
+    text-align: center;
+  }
+
+  /* ── Колесо ─────────────────────────────────────────────────────── */
+
+  .wheel-wrap {
+    position: relative;
+    width: min(340px, 86vw);
+    height: min(340px, 86vw);
+    margin-bottom: 18px;
+    transition: opacity 0.35s, transform 0.35s;
+  }
+
+  .wheel-wrap.dimmed {
+    opacity: 0.25;
+    transform: scale(0.95);
+    pointer-events: none;
+  }
+
+  .wheel-wrap::before {
+    content: '';
+    position: absolute;
+    inset: -16px;
+    border-radius: 50%;
+    background: conic-gradient(
+      from var(--angle, 0deg),
+      #f1c40f, #e67e22, #e74c3c, #9b59b6, #3498db, #2ecc71, #f1c40f
+    );
+    filter: blur(20px);
+    opacity: 0.5;
+    z-index: 0;
+    animation: auraSpin 8s linear infinite;
+  }
+
+  @property --angle {
+    syntax: '<angle>';
+    initial-value: 0deg;
+    inherits: false;
+  }
+
+  @keyframes auraSpin {
+    to { --angle: 360deg; }
+  }
+
+  .wheel {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    position: relative;
+    transition: transform 4s cubic-bezier(0.17, 0.67, 0.12, 0.99);
+    box-shadow:
+      0 0 0 6px #2a2a45,
+      0 0 0 10px #1a1a2e,
+      0 0 46px rgba(241, 196, 15, 0.22),
+      inset 0 0 36px rgba(0,0,0,0.4);
+    z-index: 2;
+    overflow: hidden;
+  }
+
+  .wheel::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, rgba(255,255,255,0.16) 0%, transparent 55%);
+    pointer-events: none;
+    z-index: 3;
+  }
+
+  .sector-label {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 0;
+    height: 0;
+    font-weight: 700;
+    color: #fff;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+    white-space: nowrap;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  .sector-label .inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    line-height: 1.05;
+    transform: translate(-50%, -50%);
+  }
+
+  .sector-label .emoji { font-size: 0.95rem; margin-bottom: 1px; }
+  .sector-label .name { font-size: 0.52rem; }
+
+  .hub-btn {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 30%;
+    height: 30%;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    border: 3px solid #2a2a45;
+    background: radial-gradient(circle at 35% 35%, #f1c40f, #e67e22);
+    color: #1a1a2e;
+    font-size: 0.75rem;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    cursor: pointer;
+    z-index: 10;
+    box-shadow:
+      0 0 0 4px rgba(241,196,15,0.25),
+      0 0 22px rgba(241,196,15,0.55),
+      inset 0 2px 6px rgba(255,255,255,0.4);
+    transition: transform 0.15s, box-shadow 0.15s, opacity 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 0 4px;
+  }
+
+  .hub-btn:hover:not(:disabled) {
+    transform: translate(-50%, -50%) scale(1.06);
+    box-shadow:
+      0 0 0 4px rgba(241,196,15,0.35),
+      0 0 34px rgba(241,196,15,0.75),
+      inset 0 2px 6px rgba(255,255,255,0.4);
+  }
+
+  .hub-btn:active:not(:disabled) { transform: translate(-50%, -50%) scale(0.96); }
+  .hub-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+  .pointer {
+    position: absolute;
+    top: -12px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 0;
+    height: 0;
+    border-left: 13px solid transparent;
+    border-right: 13px solid transparent;
+    border-top: 24px solid var(--accent);
+    filter: drop-shadow(0 2px 6px rgba(241,196,15,0.7));
+    z-index: 12;
+  }
+
+  .pointer::after {
+    content: '';
+    position: absolute;
+    top: -24px;
+    left: -13px;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 12px rgba(241,196,15,0.9);
+  }
+
+  /* ── Карточка темы ──────────────────────────────────────────────── */
+
+  .theme-card {
+    background: var(--card);
+    border: 1px solid #2a2a45;
+    border-radius: 20px;
+    padding: 24px 20px;
+    text-align: center;
+    width: 100%;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    margin-bottom: 16px;
+  }
+
+  .theme-emoji { font-size: 2.6rem; margin-bottom: 8px; }
+  .theme-title { font-size: 1.5rem; font-weight: 800; margin-bottom: 6px; }
+  .theme-desc { color: var(--muted); font-size: 0.85rem; }
+
+  .btn-row { display: flex; gap: 10px; width: 100%; }
+
+  .btn {
+    flex: 1;
+    border: none;
+    border-radius: 14px;
+    padding: 14px 10px;
+    font-size: 0.9rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.15s, opacity 0.2s;
+  }
+
+  .btn:active { transform: scale(0.97); }
+
+  .btn-primary {
+    background: linear-gradient(135deg, #f1c40f, #e67e22);
+    color: #1a1a2e;
+    box-shadow: 0 4px 18px rgba(241,196,15,0.35);
+  }
+
+  .btn-secondary {
+    background: #2a2a45;
+    color: #c8c8e0;
+  }
+
+  /* ── Экран вопроса ──────────────────────────────────────────────── */
+
+  .question-header {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+
+  .score-badge {
+    background: #2a2a45;
+    border-radius: 20px;
+    padding: 4px 12px;
+    font-weight: 700;
+    color: var(--accent);
+  }
+
+  .progress-bar {
+    width: 100%;
+    height: 6px;
+    background: #2a2a45;
+    border-radius: 6px;
+    overflow: hidden;
+    margin-bottom: 20px;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #f1c40f, #e67e22);
+    transition: width 0.35s ease;
+  }
+
+  .question-text {
+    font-size: 1.08rem;
+    font-weight: 600;
+    line-height: 1.4;
+    text-align: center;
+    margin-bottom: 20px;
+    min-height: 60px;
+  }
+
+  .answers {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .answer-btn {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    text-align: left;
+    background: var(--card);
+    border: 1px solid #2a2a45;
+    border-radius: 14px;
+    padding: 14px 16px;
+    color: var(--text);
+    font-size: 0.92rem;
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s, transform 0.1s;
+  }
+
+  .answer-btn:hover:not(:disabled) { border-color: #4a4a70; }
+  .answer-btn:active:not(:disabled) { transform: scale(0.99); }
+  .answer-btn:disabled { cursor: default; }
+
+  .answer-key {
+    flex-shrink: 0;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: #2a2a45;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 0.8rem;
+    color: var(--accent);
+  }
+
+  .answer-btn.correct {
+    background: rgba(46, 204, 113, 0.18);
+    border-color: var(--green);
+  }
+  .answer-btn.correct .answer-key { background: var(--green); color: #0f0f1a; }
+
+  .answer-btn.wrong {
+    background: rgba(231, 76, 60, 0.18);
+    border-color: var(--red);
+  }
+  .answer-btn.wrong .answer-key { background: var(--red); color: #fff; }
+
+  /* ── Экран результата ───────────────────────────────────────────── */
+
+  .result-card {
+    background: var(--card);
+    border: 1px solid #2a2a45;
+    border-radius: 20px;
+    padding: 28px 20px;
+    text-align: center;
+    width: 100%;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    margin-bottom: 16px;
+  }
+
+  .result-emoji { font-size: 3rem; margin-bottom: 10px; }
+  .result-score { font-size: 1.4rem; font-weight: 800; margin-bottom: 8px; }
+  .result-comment { color: var(--muted); font-size: 0.9rem; }
+
+  .confetti {
+    position: fixed;
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    pointer-events: none;
+    z-index: 100;
+    animation: fall 2.5s ease-out forwards;
+  }
+
+  @keyframes fall {
+    0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+    100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+  }
+
+  .pulse {
+    animation: pulse 0.6s ease-out;
+  }
+
+  @keyframes pulse {
+    0% { transform: translate(-50%, -50%) scale(1); }
+    50% { transform: translate(-50%, -50%) scale(1.15); }
+    100% { transform: translate(-50%, -50%) scale(1); }
+  }
+
+  @media (max-width: 380px) {
+    .sector-label .emoji { font-size: 0.8rem; }
+    .sector-label .name { font-size: 0.45rem; }
+    h1 { font-size: 1.1rem; }
+    .hub-btn { font-size: 0.62rem; }
+    .question-text { font-size: 0.98rem; }
+  }
+</style>
 </head>
 <body>
-    <h1>Мои задачи</h1>
-    <div id="user-info" style="margin-bottom: 20px; padding: 10px; background: #f0f0f0; border-radius: 8px;">
-        Загрузка...
-    </div>
-    <ul id="task-list"></ul>
 
-    <script>
-        window.addEventListener('load', async () => {
-            // 1. Получаем данные пользователя из MAX
-            if (window.WebApp) {
-                const user = window.WebApp.initDataUnsafe?.user;
-                if (user) {
-                    document.getElementById('user-info').innerText = `Привет, ${user.first_name}! Твой ID: ${user.id}`;
-                } else {
-                    document.getElementById('user-info').innerText = 'Гость (данные MAX не получены)';
-                }
-            }
+<!-- ЭКРАН 1: КОЛЕСО -->
+<div class="screen active" id="screenWheel">
+  <h1>🎰 Викторина-колесо</h1>
+  <p class="subtitle">Крути колесо — узнай тему викторины</p>
+  <div class="wheel-wrap" id="wheelWrap">
+    <div class="pointer"></div>
+    <div class="wheel" id="wheel"></div>
+    <button class="hub-btn" id="hubBtn">Крутить</button>
+  </div>
+</div>
 
-            // 2. Запрашиваем задачи с нашего API
-            try {
-                // ВАЖНО: Замените этот URL на адрес вашего будущего сервера
-                const response = await fetch('http://localhost:8000/api/tasks');
-                const data = await response.json();
-                
-                const list = document.getElementById('task-list');
-                list.innerHTML = ''; // очищаем
-                data.tasks.forEach(task => {
-                    const li = document.createElement('li');
-                    li.innerText = `#${task.id} ${task.title} (${task.status}) — до ${task.deadline}`;
-                    list.appendChild(li);
-                });
-            } catch (e) {
-                console.error('Ошибка загрузки задач:', e);
-                document.getElementById('task-list').innerText = 'Не удалось загрузить задачи.';
-            }
-        });
-    </script>
+<!-- ЭКРАН 2: ТЕМА -->
+<div class="screen" id="screenTheme">
+  <div class="theme-card">
+    <div class="theme-emoji" id="themeEmoji"></div>
+    <div class="theme-title" id="themeTitle"></div>
+    <div class="theme-desc" id="themeDesc"></div>
+  </div>
+  <div class="btn-row">
+    <button class="btn btn-secondary" id="spinAgainBtn">Крутить ещё</button>
+    <button class="btn btn-primary" id="readyBtn">Готов!</button>
+  </div>
+</div>
+
+<!-- ЭКРАН 3: ВОПРОС -->
+<div class="screen" id="screenQuestion">
+  <div class="question-header">
+    <span id="questionCounter">Вопрос 1 из 10</span>
+    <span class="score-badge" id="scoreBadge">⭐ 0</span>
+  </div>
+  <div class="progress-bar">
+    <div class="progress-fill" id="progressFill"></div>
+  </div>
+  <div class="question-text" id="questionText"></div>
+  <div class="answers" id="answers"></div>
+</div>
+
+<!-- ЭКРАН 4: РЕЗУЛЬТАТ -->
+<div class="screen" id="screenResult">
+  <div class="result-card">
+    <div class="result-emoji" id="resultEmoji"></div>
+    <div class="result-score" id="resultScore"></div>
+    <div class="result-comment" id="resultComment"></div>
+  </div>
+  <button class="btn btn-primary" id="backToMenuBtn" style="width:100%">В меню</button>
+</div>
+
+<script>
+(() => {
+  const THEMES = [
+    { id: 'cinema',   name: 'Кино',         emoji: '🎬', color: '#e74c3c', desc: 'Фильмы, актёры, режиссёры' },
+    { id: 'geo',      name: 'География',    emoji: '🌍', color: '#3498db', desc: 'Страны, столицы, континенты' },
+    { id: 'science',  name: 'Наука',        emoji: '🧪', color: '#2ecc71', desc: 'Физика, химия, биология' },
+    { id: 'lit',      name: 'Литература',   emoji: '📚', color: '#9b59b6', desc: 'Книги, авторы, герои' },
+    { id: 'sport',    name: 'Спорт',        emoji: '⚽', color: '#f39c12', desc: 'Игры, рекорды, чемпионы' },
+    { id: 'music',    name: 'Музыка',       emoji: '🎵', color: '#e67e22', desc: 'Группы, песни, инструменты' },
+    { id: 'logic',    name: 'Логика',       emoji: '🧠', color: '#1abc9c', desc: 'Загадки, последовательности' },
+    { id: 'history',  name: 'История',      emoji: '🏛', color: '#c0392b', desc: 'События, даты, личности' },
+    { id: 'art',      name: 'Искусство',    emoji: '🎨', color: '#e84393', desc: 'Картины, художники, стили' },
+    { id: 'tech',     name: 'Технологии',   emoji: '💻', color: '#00b894', desc: 'Гаджеты, языки, интернет' },
+    { id: 'animals',  name: 'Животные',     emoji: '🐾', color: '#27ae60', desc: 'Звери, птицы, факты' },
+    { id: 'food',     name: 'Еда',          emoji: '🍕', color: '#d35400', desc: 'Блюда, кухни, продукты' },
+    { id: 'space',    name: 'Космос',       emoji: '🚀', color: '#6c5ce7', desc: 'Планеты, звёзды, миссии' },
+    { id: 'games',    name: 'Игры',         emoji: '🎮', color: '#fd79a8', desc: 'Видеоигры, персонажи' },
+    { id: 'travel',   name: 'Путешествия',  emoji: '🗺', color: '#0984e3', desc: 'Города, страны, маршруты' },
+  ];
+
+  // Вопросы (5 тем для старта)
+  const QUESTIONS = {
+    cinema: [
+      { q: 'Кто снял фильм «Крёстный отец»?', answers: ['Фрэнсис Форд Коппола', 'Мартин Скорсезе', 'Стивен Спилберг', 'Стэнли Кубрик'], correct: 0 },
+      { q: 'Какой фильм получил «Оскар» за лучший фильм в 1998 году?', answers: ['«Титаник»', '«Спасти рядового Райана»', '«Влюблённый Шекспир»', '«Жизнь прекрасна»'], correct: 0 },
+      { q: 'Кто исполнил роль Джека в «Титанике»?', answers: ['Леонардо ДиКаприо', 'Брэд Питт', 'Мэтт Дэймон', 'Джонни Депп'], correct: 0 },
+      { q: 'Какой режиссёр известен фильмом «Начало»?', answers: ['Кристофер Нолан', 'Дэвид Финчер', 'Дени Вильнёв', 'Ридли Скотт'], correct: 0 },
+      { q: 'Сколько частей в оригинальной трилогии «Властелин колец»?', answers: ['3', '2', '4', '5'], correct: 0 },
+      { q: 'Кто сыграл Гарри Поттера?', answers: ['Дэниел Рэдклифф', 'Руперт Гринт', 'Эмма Уотсон', 'Том Фелтон'], correct: 0 },
+      { q: 'Какой фильм стал первым полнометражным мультфильмом Disney?', answers: ['«Белоснежка и семь гномов»', '«Пиноккио»', '«Бэмби»', '«Золушка»'], correct: 0 },
+      { q: 'Кто режиссёр фильма «Криминальное чтиво»?', answers: ['Квентин Тарантино', 'Гай Ричи', 'Братья Коэн', 'Дэвид Линч'], correct: 0 },
+      { q: 'Какой актёр сыграл Железного человека?', answers: ['Роберт Дауни-младший', 'Крис Эванс', 'Крис Хемсворт', 'Марк Руффало'], correct: 0 },
+      { q: 'Какой фильм является самым кассовым в истории?', answers: ['«Аватар»', '«Титаник»', '«Мстители: Финал»', '«Звёздные войны: Пробуждение силы»'], correct: 0 },
+    ],
+    geo: [
+      { q: 'Какая страна самая большая по площади?', answers: ['Россия', 'Канада', 'Китай', 'США'], correct: 0 },
+      { q: 'Какая река самая длинная в мире?', answers: ['Нил', 'Амазонка', 'Янцзы', 'Миссисипи'], correct: 0 },
+      { q: 'Столица Австралии?', answers: ['Канберра', 'Сидней', 'Мельбурн', 'Брисбен'], correct: 0 },
+      { q: 'Какой океан самый большой?', answers: ['Тихий', 'Атлантический', 'Индийский', 'Северный Ледовитый'], correct: 0 },
+      { q: 'Какая гора самая высокая?', answers: ['Эверест', 'К2', 'Канченджанга', 'Эльбрус'], correct: 0 },
+      { q: 'Столица Канады?', answers: ['Оттава', 'Торонто', 'Монреаль', 'Ванкувер'], correct: 0 },
+      { q: 'Какое озеро самое глубокое?', answers: ['Байкал', 'Танганьика', 'Каспийское море', 'Верхнее'], correct: 0 },
+      { q: 'На каком континенте больше всего стран?', answers: ['Африка', 'Азия', 'Европа', 'Южная Америка'], correct: 0 },
+      { q: 'Какая страна имеет больше всего часовых поясов?', answers: ['Франция', 'Россия', 'США', 'Китай'], correct: 0 },
+      { q: 'Столица Японии?', answers: ['Токио', 'Осака', 'Киото', 'Нагоя'], correct: 0 },
+    ],
+    science: [
+      { q: 'Какой химический элемент обозначается символом O?', answers: ['Кислород', 'Золото', 'Осмий', 'Олово'], correct: 0 },
+      { q: 'Сколько планет в Солнечной системе?', answers: ['8', '9', '7', '10'], correct: 0 },
+      { q: 'Кто сформулировал закон всемирного тяготения?', answers: ['Исаак Ньютон', 'Альберт Эйнштейн', 'Галилео Галилей', 'Никола Тесла'], correct: 0 },
+      { q: 'Какой газ преобладает в атмосфере Земли?', answers: ['Азот', 'Кислород', 'Углекислый газ', 'Аргон'], correct: 0 },
+      { q: 'Что изучает ботаника?', answers: ['Растения', 'Животных', 'Грибы', 'Минералы'], correct: 0 },
+      { q: 'Какой орган перекачивает кровь в организме человека?', answers: ['Сердце', 'Печень', 'Лёгкие', 'Почки'], correct: 0 },
+      { q: 'Чему примерно равна скорость света?', answers: ['300 000 км/с', '150 000 км/с', '1 000 000 км/с', '30 000 км/с'], correct: 0 },
+      { q: 'Какой металл жидкий при комнатной температуре?', answers: ['Ртуть', 'Свинец', 'Олово', 'Алюминий'], correct: 0 },
+      { q: 'Что измеряет вольтметр?', answers: ['Напряжение', 'Силу тока', 'Сопротивление', 'Мощность'], correct: 0 },
+      { q: 'Какая планета ближе всего к Солнцу?', answers: ['Меркурий', 'Венера', 'Земля', 'Марс'], correct: 0 },
+    ],
+    lit: [
+      { q: 'Кто написал «Войну и мир»?', answers: ['Лев Толстой', 'Фёдор Достоевский', 'Антон Чехов', 'Иван Тургенев'], correct: 0 },
+      { q: 'Кто автор «Гамлета»?', answers: ['Уильям Шекспир', 'Чарльз Диккенс', 'Джордж Оруэлл', 'Оскар Уайльд'], correct: 0 },
+      { q: 'Как звали главного героя «Евгения Онегина»?', answers: ['Евгений Онегин', 'Владимир Ленский', 'Григорий Печорин', 'Александр Чацкий'], correct: 0 },
+      { q: 'Кто написал «Преступление и наказание»?', answers: ['Фёдор Достоевский', 'Лев Толстой', 'Николай Гоголь', 'Михаил Булгаков'], correct: 0 },
+      { q: 'Какое произведение начинается словами «Все счастливые семьи похожи друг на друга»?', answers: ['«Анна Каренина»', '«Война и мир»', '«Отцы и дети»', '«Обломов»'], correct: 0 },
+      { q: 'Кто автор «Мастера и Маргариты»?', answers: ['Михаил Булгаков', 'Борис Пастернак', 'Владимир Набоков', 'Андрей Платонов'], correct: 0 },
+      { q: 'Как звали верного слугу Дон Кихота?', answers: ['Санчо Панса', 'Росинант', 'Дульсинея', 'Педро'], correct: 0 },
+      { q: 'Кто написал «Ромео и Джульетту»?', answers: ['Уильям Шекспир', 'Джон Китс', 'Лорд Байрон', 'Данте Алигьери'], correct: 0 },
+      { q: 'Кто автор «Трёх мушкетёров»?', answers: ['Александр Дюма', 'Виктор Гюго', 'Жюль Верн', 'Оноре де Бальзак'], correct: 0 },
+      { q: 'Как звали главного героя «Мёртвых душ»?', answers: ['Павел Чичиков', 'Илья Обломов', 'Евгений Базаров', 'Андрей Болконский'], correct: 0 },
+    ],
+    sport: [
+      { q: 'Сколько игроков в футбольной команде на поле?', answers: ['11', '10', '12', '9'], correct: 0 },
+      { q: 'Какой вид спорта называют «королевой спорта»?', answers: ['Лёгкая атлетика', 'Плавание', 'Гимнастика', 'Теннис'], correct: 0 },
+      { q: 'Сколько колец на олимпийском флаге?', answers: ['5', '4', '6', '7'], correct: 0 },
+      { q: 'В каком виде спорта используется мяч с шестью гранями?', answers: ['Футбол', 'Баскетбол', 'Волейбол', 'Регби'], correct: 0 },
+      { q: 'Как часто проводятся летние Олимпийские игры?', answers: ['Раз в 4 года', 'Раз в 2 года', 'Раз в 3 года', 'Раз в 5 лет'], correct: 0 },
+      { q: 'Кто является рекордсменом по числу олимпийских медалей?', answers: ['Майкл Фелпс', 'Усэйн Болт', 'Карл Льюис', 'Лариса Латынина'], correct: 0 },
+      { q: 'Сколько сетов в теннисном матче у мужчин на турнирах Большого шлема?', answers: ['До 3 побед', 'До 2 побед', 'До 4 побед', 'До 5 побед'], correct: 0 },
+      { q: 'Какой вид спорта включает в себя элементы борьбы и бросков?', answers: ['Дзюдо', 'Бокс', 'Фехтование', 'Стрельба'], correct: 0 },
+      { q: 'Где прошли первые современные Олимпийские игры?', answers: ['Афины', 'Париж', 'Лондон', 'Рим'], correct: 0 },
+      { q: 'Сколько игроков в баскетбольной команде на поле?', answers: ['5', '6', '7', '4'], correct: 0 },
+    ],
+  };
+
+  const N = THEMES.length;
+  const SECTOR_DEG = 360 / N;
+  const QUESTIONS_PER_ROUND = 10;
+  const ANSWER_DELAY_MS = 5000;
+
+  const screens = {
+    wheel: document.getElementById('screenWheel'),
+    theme: document.getElementById('screenTheme'),
+    question: document.getElementById('screenQuestion'),
+    result: document.getElementById('screenResult'),
+  };
+
+  const wheel = document.getElementById('wheel');
+  const wheelWrap = document.getElementById('wheelWrap');
+  const hubBtn = document.getElementById('hubBtn');
+
+  const themeEmoji = document.getElementById('themeEmoji');
+  const themeTitle = document.getElementById('themeTitle');
+  const themeDesc = document.getElementById('themeDesc');
+  const spinAgainBtn = document.getElementById('spinAgainBtn');
+  const readyBtn = document.getElementById('readyBtn');
+
+  const questionCounter = document.getElementById('questionCounter');
+  const scoreBadge = document.getElementById('scoreBadge');
+  const progressFill = document.getElementById('progressFill');
+  const questionText = document.getElementById('questionText');
+  const answersEl = document.getElementById('answers');
+
+  const resultEmoji = document.getElementById('resultEmoji');
+  const resultScore = document.getElementById('resultScore');
+  const resultComment = document.getElementById('resultComment');
+  const backToMenuBtn = document.getElementById('backToMenuBtn');
+
+  let currentRotation = 0;
+  let spinning = false;
+  let currentTheme = null;
+  let currentQuestions = [];
+  let questionIndex = 0;
+  let score = 0;
+  let answerLocked = false;
+
+  function showScreen(name) {
+    Object.values(screens).forEach(s => s.classList.remove('active'));
+    screens[name].classList.add('active');
+  }
+
+  function buildWheel() {
+    const stops = THEMES.map((t, i) => {
+      const start = i * SECTOR_DEG;
+      const end = (i + 1) * SECTOR_DEG;
+      return `${t.color} ${start}deg ${end}deg`;
+    }).join(', ');
+
+    wheel.style.background = `conic-gradient(${stops})`;
+
+    THEMES.forEach((t, i) => {
+      const el = document.createElement('div');
+      el.className = 'sector-label';
+
+      const midDeg = i * SECTOR_DEG + SECTOR_DEG / 2;
+      const radius = wheel.clientWidth * 0.34;
+      el.style.transform =
+        `rotate(${midDeg}deg) translateY(-${radius}px) rotate(-${midDeg}deg)`;
+
+      const inner = document.createElement('div');
+      inner.className = 'inner';
+      inner.innerHTML = `<span class="emoji">${t.emoji}</span><span class="name">${t.name}</span>`;
+      el.appendChild(inner);
+
+      wheel.appendChild(el);
+    });
+  }
+
+  function spinWheel(onDone) {
+    if (spinning) return;
+    spinning = true;
+    hubBtn.disabled = true;
+
+    const extraTurns = 5 + Math.floor(Math.random() * 3);
+    const randomOffset = Math.random() * 360;
+    const targetRotation = currentRotation + extraTurns * 360 + randomOffset;
+
+    wheel.style.transition = 'transform 4s cubic-bezier(0.17, 0.67, 0.12, 0.99)';
+    wheel.style.transform = `rotate(${targetRotation}deg)`;
+    currentRotation = targetRotation;
+
+    setTimeout(() => {
+      const normalized = ((targetRotation % 360) + 360) % 360;
+      const pointerAngle = (360 - normalized) % 360;
+      const idx = Math.floor(pointerAngle / SECTOR_DEG) % N;
+      const theme = THEMES[idx];
+
+      spinning = false;
+      hubBtn.disabled = false;
+      onDone(theme);
+    }, 4050);
+  }
+
+  function shuffle(arr) {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function showTheme(theme) {
+    currentTheme = theme;
+    wheelWrap.classList.add('dimmed');
+
+    themeEmoji.textContent = theme.emoji;
+    themeTitle.textContent = theme.name;
+    themeTitle.style.color = theme.color;
+    themeDesc.textContent = theme.desc;
+
+    showScreen('theme');
+  }
+
+  function startQuiz() {
+    const pool = QUESTIONS[currentTheme.id];
+    if (!pool || !pool.length) {
+      alert('Вопросы для этой темы ещё не готовы');
+      return;
+    }
+
+    currentQuestions = shuffle(pool).slice(0, QUESTIONS_PER_ROUND);
+    questionIndex = 0;
+    score = 0;
+    answerLocked = false;
+
+    showScreen('question');
+    renderQuestion();
+  }
+
+  function renderQuestion() {
+    const q = currentQuestions[questionIndex];
+    const total = currentQuestions.length;
+
+    questionCounter.textContent = `Вопрос ${questionIndex + 1} из ${total}`;
+    scoreBadge.textContent = `⭐ ${score}`;
+    progressFill.style.width = `${((questionIndex) / total) * 100}%`;
+    questionText.textContent = q.q;
+
+    answersEl.innerHTML = '';
+    const keys = ['A', 'B', 'C', 'D'];
+
+    const shuffled = shuffle(q.answers.map((text, idx) => ({ text, isCorrect: idx === q.correct })));
+
+    shuffled.forEach((ans, i) => {
+      const btn = document.createElement('button');
+      btn.className = 'answer-btn';
+      btn.innerHTML = `<span class="answer-key">${keys[i]}</span><span>${ans.text}</span>`;
+      btn.addEventListener('click', () => handleAnswer(btn, ans.isCorrect));
+      answersEl.appendChild(btn);
+    });
+
+    answerLocked = false;
+  }
+
+  function handleAnswer(btn, isCorrect) {
+    if (answerLocked) return;
+    answerLocked = true;
+
+    const allBtns = [...answersEl.querySelectorAll('.answer-btn')];
+    allBtns.forEach(b => (b.disabled = true));
+
+    if (isCorrect) {
+      btn.classList.add('correct');
+      score++;
+      scoreBadge.textContent = `⭐ ${score}`;
+    } else {
+      btn.classList.add('wrong');
+      const correctIndex = currentQuestions[questionIndex].correct;
+      allBtns.forEach(b => {
+        const text = b.querySelector('span:last-child').textContent;
+        if (text === currentQuestions[questionIndex].answers[correctIndex]) {
+          b.classList.add('correct');
+        }
+      });
+    }
+
+    setTimeout(() => {
+      questionIndex++;
+      if (questionIndex >= currentQuestions.length) {
+        progressFill.style.width = '100%';
+        showResult();
+      } else {
+        renderQuestion();
+      }
+    }, ANSWER_DELAY_MS);
+  }
+
+  function showResult() {
+    const total = currentQuestions.length;
+    resultScore.textContent = `Вы получили ${score} ${declOfNum(score, ['балл', 'балла', 'баллов'])} из ${total}`;
+
+    let emoji, comment;
+    if (score === total) { emoji = '🏆'; comment = 'Идеально! Ты знаешь всё!'; }
+    else if (score >= total * 0.7) { emoji = '🎉'; comment = 'Отличный результат!'; }
+    else if (score >= total * 0.4) { emoji = '🙂'; comment = 'Неплохо, но можно лучше.'; }
+    else { emoji = '😅'; comment = 'Попробуй ещё раз!'; }
+
+    resultEmoji.textContent = emoji;
+    resultComment.textContent = comment;
+
+    showScreen('result');
+    launchConfetti('#f1c40f');
+  }
+
+  function declOfNum(n, titles) {
+    const cases = [2, 0, 1, 1, 1, 2];
+    return titles[(n % 100 > 4 && n % 100 < 20) ? 2 : cases[(n % 10 < 5) ? n % 10 : 5]];
+  }
+
+  function launchConfetti(color) {
+    const colors = [color, '#f1c40f', '#ffffff', '#e67e22'];
+    for (let i = 0; i < 40; i++) {
+      const c = document.createElement('div');
+      c.className = 'confetti';
+      c.style.left = Math.random() * 100 + 'vw';
+      c.style.top = '-10px';
+      c.style.background = colors[Math.floor(Math.random() * colors.length)];
+      c.style.animationDelay = Math.random() * 0.4 + 's';
+      c.style.animationDuration = (1.8 + Math.random() * 1.2) + 's';
+      document.body.appendChild(c);
+      setTimeout(() => c.remove(), 3500);
+    }
+  }
+
+  hubBtn.addEventListener('click', () => {
+    spinWheel(theme => {
+      showTheme(theme);
+    });
+  });
+
+  spinAgainBtn.addEventListener('click', () => {
+    showScreen('wheel');
+    wheelWrap.classList.remove('dimmed');
+  });
+
+  readyBtn.addEventListener('click', () => {
+    startQuiz();
+  });
+
+  backToMenuBtn.addEventListener('click', () => {
+    showScreen('wheel');
+    wheelWrap.classList.remove('dimmed');
+  });
+
+  window.addEventListener('load', () => {
+    requestAnimationFrame(buildWheel);
+  });
+})();
+</script>
 </body>
 </html>
